@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { QrCode } from 'lucide-react'
+import { createQrCode } from '../lib/services/qrCode'
+import { getMetadata } from '../lib/microlink'
 
 const ICON_SLUGS = [
   'wifi',
@@ -25,11 +27,12 @@ export default function CreateQrCode() {
   const [tags, setTags] = useState('')
   const [qrShape, setQrShape] = useState<QrShape>('rounded')
   const [qrColor, setQrColor] = useState('#0f172a')
+  const [qrBackgroundColor, setQrBackgroundColor] = useState('#ffffff')
   const [qrIcon, setQrIcon] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
     if (!destinationUrl.trim()) {
@@ -37,15 +40,23 @@ export default function CreateQrCode() {
       return
     }
     setSubmitting(true)
-    console.log('CreateQrCode submit:', {
-      destinationUrl,
-      title,
-      tags,
-      qrShape,
-      qrColor,
-      qrIcon,
-    })
-    setSubmitting(false)
+    try {
+      // Fetch destionation url metadata
+      const metadata = await getMetadata(destinationUrl)
+      const fallbackTitle = title || metadata?.title || "Untitled"
+      const constructedTags: string[] = tags ? tags.replace(/\s/g, "").split(",") : []
+      
+      createQrCode(
+        fallbackTitle,
+        constructedTags,
+        {url: destinationUrl, shape: qrShape, fg: qrColor, bg: qrBackgroundColor, logoIcon: qrColor})
+    } catch (error) {
+      if (error instanceof Error) {
+        setError(error.message)
+      }
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -133,6 +144,20 @@ export default function CreateQrCode() {
             type="color"
             value={qrColor}
             onChange={(e) => setQrColor(e.target.value)}
+            className="w-10 h-9 rounded-lg border-none cursor-pointer bg-transparent"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-3">
+          <label className="text-xs font-medium text-gray-500 uppercase tracking-wider shrink-0">
+            Background color
+          </label>
+          <input
+            type="color"
+            value={qrBackgroundColor}
+            onChange={(e) => setQrBackgroundColor(e.target.value)}
             className="w-10 h-9 rounded-lg border-none cursor-pointer bg-transparent"
           />
         </div>
