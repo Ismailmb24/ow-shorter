@@ -1,10 +1,31 @@
 import { useState } from 'react'
 import { QrCode } from 'lucide-react'
 
+const ICON_SLUGS = [
+  'wifi',
+  'location',
+  'phone',
+  'email',
+  'link',
+  'file',
+  'calendar',
+  'whatsapp',
+  'instagram',
+  'facebook',
+  'x',
+  'shopify',
+  'spotify',
+] as const
+
+type QrShape = 'square' | 'rounded'
+
 export default function CreateQrCode() {
   const [destinationUrl, setDestinationUrl] = useState('')
   const [title, setTitle] = useState('')
   const [tags, setTags] = useState('')
+  const [qrShape, setQrShape] = useState<QrShape>('rounded')
+  const [qrColor, setQrColor] = useState('#0f172a')
+  const [qrIcon, setQrIcon] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -20,12 +41,20 @@ export default function CreateQrCode() {
       destinationUrl,
       title,
       tags,
+      qrShape,
+      qrColor,
+      qrIcon,
     })
     setSubmitting(false)
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5 max-w-6xl bg-white rounded-3xl p-10 px-36 shadow-sm">
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      autoComplete='off'
+      className="space-y-5 max-w-6xl bg-white rounded-3xl p-10 px-36 shadow-sm"
+    >
       <h2 className='text-2xl font-bold'>Create QR Code</h2>
 
       <div className="space-y-1.5">
@@ -67,8 +96,81 @@ export default function CreateQrCode() {
         />
       </div>
 
+      <div className="space-y-1.5">
+        <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">
+          QR Shape
+        </label>
+        <div
+          role="radiogroup"
+          aria-label="QR shape"
+          className="inline-flex items-center gap-1 border border-gray-300 rounded-lg bg-gray-50"
+        >
+          {(['square', 'rounded'] as const).map((shape) => (
+            <button
+              key={shape}
+              type="button"
+              role="radio"
+              aria-checked={qrShape === shape}
+              onClick={() => setQrShape(shape)}
+              className={`px-3 py-2 text-xs font-medium rounded-md transition-all ${
+                qrShape === shape
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              {shape}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-3">
+          <label className="text-xs font-medium text-gray-500 uppercase tracking-wider shrink-0">
+            QR color
+          </label>
+          <input
+            type="color"
+            value={qrColor}
+            onChange={(e) => setQrColor(e.target.value)}
+            className="w-10 h-9 rounded-lg border-none cursor-pointer bg-transparent"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">
+          Icon (optional)
+        </label>
+        <div
+          className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2"
+        >
+          {ICON_SLUGS.map((slug) => {
+            const isActive = qrIcon === slug
+            return (
+              <button
+                key={slug}
+                type="button"
+                onClick={() => setQrIcon(isActive ? null : slug)}
+                className={`flex flex-col items-center justify-center gap-1 p-2 rounded-lg border transition-all text-xs font-medium ${
+                  isActive
+                    ? 'bg-indigo-50 border-indigo-200 text-indigo-700 ring-1 ring-indigo-500'
+                    : 'text-gray-600 border-gray-300 hover:bg-gray-50 hover:border-indigo-200'
+                }`}
+              >
+                <span className="text-[10px] uppercase tracking-tighter leading-none">
+                  {slug}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg border border-red-100">{error}</p>
+        <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg border border-red-100">
+          {error}
+        </p>
       )}
 
       <button
