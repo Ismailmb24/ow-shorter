@@ -1,7 +1,13 @@
 import { useState } from 'react'
-import { Link2, Link } from 'lucide-react'
+import { Link2, Link, Copy, Check } from 'lucide-react'
 import { createShortLink } from '../lib/services/links'
-import { addLink } from '../lib/links'
+import { createQrCode } from '../lib/services/qrCode'
+import { getMetadata } from '../lib/microlink'
+
+type SuccessData = {
+	shortUrl: string,
+	qr_code?: string
+}
 
 const DOMAIN = 'lix.li'
 
@@ -12,6 +18,21 @@ export default function CreateShortLink() {
   const [includeQr, setIncludeQr] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [successData, setSuccessData] = useState<SuccessData>()
+  const [shortUrlCopied, setUrlCopied] = useState<boolean>(false)
+
+  const handleCopyShorUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(successData?.shortUrl || "")
+      setUrlCopied(true)
+      
+      setTimeout(() => {
+        setUrlCopied(false)
+      }, 3000)
+    } catch (error) {
+      console.error(error)
+    }
+  } 
 
   const handleCreateShortLink = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -25,19 +46,41 @@ export default function CreateShortLink() {
 
     setSubmitting(true)
 
-    // Create short link and store it
+    
     try {
-      const {data, error} = await createShortLink(destinationUrl);
-      if (error) throw Error("failed to create short link!");
-      if (!data) throw Error("Something went wrong!")
+      // Fetch destionation url metadata
+        const metadata = await getMetadata(destinationUrl)
+        const fallbackTitle = title || metadata?.title || "Untitled"
+        const constructedTags: string[] = tags ? tags.replace(/\s/g, "").split(",") : []
 
-      const newData = {
-        ...data,
-        title: title || "Unititled",
-        tags: tags ? tags.replace(" ", "").split(",") : [],
+      // Create short link and store it
+      const {data, error} = await createShortLink(
+        destinationUrl,
+        fallbackTitle,
+        metadata?.logo,
+        constructedTags
+      )
+
+      if (error) throw new Error(typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : 'Failed to create short link')
+      if (!data) throw new Error("Something went wrong!")
+
+      setSuccessData({shortUrl: data.shortUrl});
+
+      // Create Qr Code includeQr is selected
+      if (includeQr) {
+        const {data, error} = createQrCode(
+          fallbackTitle,
+          constructedTags,
+          {url: destinationUrl},
+          metadata?.logo
+        )
+        if (error) throw new Error(typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : 'Failed to create QR Code')
+        setSuccessData((current) => current
+          ? { ...current, qr_code: data?.qrCodeUrl }
+          : current)
       }
 
-      addLink(newData)
+      console.log(data)
     } catch (error) {
       if (error instanceof Error) {
         setError(error.message)
@@ -51,6 +94,29 @@ export default function CreateShortLink() {
   return (
     <form onSubmit={handleCreateShortLink} className="space-y-5 max-w-6xl bg-white rounded-3xl p-10 px-36 shadow-sm">
       <h2 className='text-2xl font-bold'>Create Short Link</h2>
+
+	  {successData && (
+      <div className='flex gap-10 items-stretch justify-between'>
+        <div className="flex-1 space-y-2 border border-green-500 bg-green-300 p-3 rounded-xl">
+          <h2 className="text-lg">🎉 Link Created Successfully</h2>
+          <p className="inline-flex items-center gap-2 font-semibold">
+            {successData.shortUrl}
+            <span 
+            className='cursor-pointer'
+            onClick={handleCopyShorUrl}>{
+              shortUrlCopied 
+              ? (<Check size={16} />)
+              : (<Copy size={16} />)
+            }</span>
+          </p>
+        </div>
+        {successData.qr_code && (
+          <div className='bg-gray-200 p-3 rounded-xl'>
+            <img src={successData.qr_code} width={150} height={150} alt='ulr QR Code' />
+          </div>
+        )}
+      </div>
+	  )}
 
       <div className="flex-1">
         <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wider">

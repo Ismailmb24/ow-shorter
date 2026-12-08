@@ -3,7 +3,8 @@ import CreateShortLink from '../components/CreateShortLink'
 import CreateQrCode from '../components/CreateQrCode'
 import { Link, QrCode } from 'lucide-react'
 import { useEffect } from 'react'
-import { load } from '../lib/repository'
+import { loadLinks } from '../lib/services/links'
+import { loadQrCodes } from '../lib/services/qrCode'
 
 const TOGGLE_ITEMS = [
   { value: 'short', label: 'Short Link', icon: <Link size={20} /> },
@@ -20,8 +21,11 @@ export default function Home() {
   )
 
   useEffect(() => {
-    const links = load("links")
+    const links = loadLinks()
+    const qrCodes = loadQrCodes()
+
     console.log("Links: ", links)
+    console.log("QR Codes: ", qrCodes)
   })
 
   return (

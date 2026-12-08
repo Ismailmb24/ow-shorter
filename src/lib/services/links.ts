@@ -1,21 +1,52 @@
-import { generateId } from "./generateId";
+import { load, save } from "../repository";
+import { generateId } from "../utils/generateId";
 
-export type LinkRes = {
+type Link = {
     id: string,
     prodId: string,
     shortUrl: string,
     destination: string,
     createdAt: string,
     expiredAt: string | null,
+    title: string | null,
+    logo?: string,
+    tags: string[],
 }
 
-export async function createShortLink(url: string, alias?: string): Promise<{
-    data: LinkRes | null,
+// Load links from local storage
+export const loadLinks = (): Link[] => {
+    return load("links") as Link[] || [];
+}
+
+// Save links to local storage
+export const addLink = (link: Link) => {
+    try {
+        // Load links first, then add the new link
+        const links = loadLinks();
+        links.push(link);
+
+        // Save the updated links array back to local storage
+        save("links", links);
+    } catch (error) {
+        console.error("Failed to save link to local storage: ", error);
+        throw new Error("Failed to save link to local storage: ", {
+            cause: error,
+        })
+    }
+}
+
+export async function createShortLink(
+    url: string,
+    title: string,
+    logo?: string,
+    tags?: string[],
+): Promise<{
+    data: Link | null,
     error: unknown | null
 }> {
     const reqHeaders = new Headers();
     reqHeaders.append("Content-Type", "Application/json")
-    reqHeaders.append("X-Api-Key", import.meta.env.PUBLIC_LIX)
+    reqHeaders.append("X-Api-Key", import.meta.env.PUBLIC_LIX_API_KEY)
 
     try {
         const response = await fetch("https://lix.li/api/1.0/links", {
@@ -23,29 +54,38 @@ export async function createShortLink(url: string, alias?: string): Promise<{
             headers: reqHeaders,
             body: JSON.stringify({
                 url: url,
-                alias: alias,
+                title: title,
             })
         })
         if (!response.ok) {
             const errorData = await response.json();
-            console.error("Error creating short link:", errorData);
-            throw new Error(`Something went wrong`)
+            if (response.status === 401) throw new Error("Unauthorized: Invalid API Key")
+            if (response.status === 422) throw new Error(errorData?.error_message || "Exceeded plan limit")
+            console.error(errorData?.error_message)
+            throw new Error(`Failed to create short link: ${errorData?.error_message || "Unknown error"}`)
         }
         const {data: resultData} = await response.json()
+
         const data = {
             id: generateId(resultData.id),
-            prodId: resultData.id,
-            createdAt: resultData.created_datetime,
-            shortUrl: resultData.short_url,
-            destination: resultData.url,
-            expiredAt: resultData.active_before_datetime,
+            prodId: resultData.id as string,
+            createdAt: resultData.created_datetime as string,
+            shortUrl: resultData.short_url as string,
+            destination: resultData.url as string,
+            expiredAt: resultData.active_before_datetime as string ,
+            title: title,
+            tags: tags || [],
+            logo: logo,
         }
-        console.log(data)
+
+                
+        // Store the new link in local storage
+        addLink(data)
         
-       return {data, error: null};
+       return {data, error: null}
     } catch (error) {
         console.error(error)
-        return {data: null, error};
+        return {data: null, error}
     }
     
 }
