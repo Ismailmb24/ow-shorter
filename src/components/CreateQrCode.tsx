@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { QrCode } from 'lucide-react'
+import { Download, QrCode } from 'lucide-react'
 import { createQrCode } from '../lib/services/qrCode'
 import { getMetadata } from '../lib/microlink'
+import DownloadBtn from './DownloadBtn'
 
 const ICON_SLUGS = [
   'wifi',
@@ -28,8 +29,9 @@ export default function CreateQrCode() {
   const [qrShape, setQrShape] = useState<QrShape>('rounded')
   const [qrColor, setQrColor] = useState('#0f172a')
   const [qrBackgroundColor, setQrBackgroundColor] = useState('#ffffff')
-  const [qrIcon, setQrIcon] = useState<string | null>(null)
+  const [qrIcon, setQrIcon] = useState<string | undefined>()
   const [error, setError] = useState<string | null>(null)
+  const [qrCodeUrl, setQrCodeUrl] = useState<string | null>()
   const [submitting, setSubmitting] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -44,12 +46,19 @@ export default function CreateQrCode() {
       // Fetch destionation url metadata
       const metadata = await getMetadata(destinationUrl)
       const fallbackTitle = title || metadata?.title || "Untitled"
+      setTitle(fallbackTitle)
       const constructedTags: string[] = tags ? tags.replace(/\s/g, "").split(",") : []
       
-      createQrCode(
+      const {data, error} = createQrCode(
         fallbackTitle,
         constructedTags,
-        {url: destinationUrl, shape: qrShape, fg: qrColor, bg: qrBackgroundColor, logoIcon: qrColor})
+        {url: destinationUrl, shape: qrShape, fg: qrColor, bg: qrBackgroundColor, logoIcon: qrIcon})
+
+      if (error) throw new Error(typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : 'Failed to generate QR Code!')
+      if (!data) throw new Error("Failed to generate QR Code!")
+
+      setQrCodeUrl(data?.qrCodeUrl)
+      console.log(data)
     } catch (error) {
       if (error instanceof Error) {
         setError(error.message)
@@ -68,6 +77,22 @@ export default function CreateQrCode() {
     >
       <h2 className='text-2xl font-bold'>Create QR Code</h2>
 
+      {qrCodeUrl && (
+        <div className="flex justify-center">
+          <div className='relative bg-gray-200 p-3 rounded-xl'>
+            <img src={qrCodeUrl} width={250} height={250} alt='ulr QR Code' />
+            <div className='absolute top-2 -right-12'>
+              <DownloadBtn
+              fileName={title}
+              imageUrl={qrCodeUrl}
+              className="bg-gray-300 inline-flex items-center justify-center p-2 rounded-full"
+              >
+                <Download />
+              </DownloadBtn>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="space-y-1.5">
         <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">
           Destination URL
@@ -176,7 +201,7 @@ export default function CreateQrCode() {
               <button
                 key={slug}
                 type="button"
-                onClick={() => setQrIcon(isActive ? null : slug)}
+                onClick={() => setQrIcon(isActive ? undefined : slug)}
                 className={`flex flex-col items-center justify-center gap-1 p-2 rounded-lg border transition-all text-xs font-medium ${
                   isActive
                     ? 'bg-indigo-50 border-indigo-200 text-indigo-700 ring-1 ring-indigo-500'

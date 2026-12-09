@@ -52,6 +52,7 @@ export const generateQrCode = ({
 }: GenerateQrCodeOptions) => {
     const qrUrl = new URL("https://api.qrdx.dev/v1/qr")
     qrUrl.searchParams.append("data", url)
+    qrUrl.searchParams.append("format", "png")
     qrUrl.searchParams.append("size", String(size))
     qrUrl.searchParams.append("eye", shape)
     qrUrl.searchParams.append("body", shape === "rounded" ? "liquid" : shape)

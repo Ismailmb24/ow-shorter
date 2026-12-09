@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Link2, Link, Copy, Check } from 'lucide-react'
+import { Link2, Link, Copy, Check, Download } from 'lucide-react'
 import { createShortLink } from '../lib/services/links'
 import { createQrCode } from '../lib/services/qrCode'
 import { getMetadata } from '../lib/microlink'
+import DownloadBtn from './DownloadBtn'
 
 type SuccessData = {
 	shortUrl: string,
@@ -49,9 +50,9 @@ export default function CreateShortLink() {
     
     try {
       // Fetch destionation url metadata
-        const metadata = await getMetadata(destinationUrl)
-        const fallbackTitle = title || metadata?.title || "Untitled"
-        const constructedTags: string[] = tags ? tags.replace(/\s/g, "").split(",") : []
+      const metadata = await getMetadata(destinationUrl)
+      const fallbackTitle = title || metadata?.title || "Untitled"
+      const constructedTags: string[] = tags ? tags.replace(/\s/g, "").split(",") : []
 
       // Create short link and store it
       const {data, error} = await createShortLink(
@@ -92,7 +93,11 @@ export default function CreateShortLink() {
   }
 
   return (
-    <form onSubmit={handleCreateShortLink} className="space-y-5 max-w-6xl bg-white rounded-3xl p-10 px-36 shadow-sm">
+    <form 
+    onSubmit={handleCreateShortLink} 
+    noValidate
+    autoComplete='off'
+    className="space-y-5 max-w-6xl bg-white rounded-3xl p-10 px-36 shadow-sm">
       <h2 className='text-2xl font-bold'>Create Short Link</h2>
 
 	  {successData && (
@@ -111,8 +116,17 @@ export default function CreateShortLink() {
           </p>
         </div>
         {successData.qr_code && (
-          <div className='bg-gray-200 p-3 rounded-xl'>
+          <div className='relative bg-gray-200 p-3 rounded-xl'>
             <img src={successData.qr_code} width={150} height={150} alt='ulr QR Code' />
+            <div className='absolute top-2 -right-12'>
+              <DownloadBtn
+              fileName={title}
+              imageUrl={successData.qr_code}
+              className="bg-gray-300 inline-flex items-center justify-center p-2 rounded-full"
+              >
+                <Download />
+              </DownloadBtn>
+            </div>
           </div>
         )}
       </div>
