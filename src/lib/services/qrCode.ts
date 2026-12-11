@@ -1,4 +1,5 @@
 import { load, save } from "../repository"
+import { generateId } from "../utils/generateId"
 
 type GenerateQrCodeOptions = {
     url: string
@@ -10,13 +11,15 @@ type GenerateQrCodeOptions = {
     style?: string
 }
 
-type QrCode =  {
+export type QrCode =  {
+    id: string,
     title: string,
     logo?: string,
     tags: string[],
     icon?: string,
     qrCodeUrl: string,
-    destination: string
+    destination: string,
+    createdAt: string,
 }
 
 // Load QR Codes from local storage
@@ -74,11 +77,13 @@ export const createQrCode = (
         const qrCodeUrl = generateQrCode({...qrData})
 
         const data = {
+            id: generateId("qrcode"),
             qrCodeUrl,
             title,
             logo,
             tags,
-            destination: qrData.url
+            destination: qrData.url,
+            createdAt: new Date().toISOString(),
         }
 
         // Store QR Code
@@ -88,7 +93,18 @@ export const createQrCode = (
     } catch (error) {
         return {data: null, error}
     }
-    
-
-    
 }
+
+// Remove a QR code from localStorage
+export const removeQrCode = (id: string) => {
+    try {
+        const qrCodes = loadQrCodes();
+        const filtered = qrCodes.filter((qr) => qr.id !== id);
+        save("qrCodes", filtered);
+
+        return { data: null, error: null };
+    } catch (error) {
+        console.error("Failed to remove QR code from localStorage: ", error);
+        return { data: null, error };
+    }
+};
