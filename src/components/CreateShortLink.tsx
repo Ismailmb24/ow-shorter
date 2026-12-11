@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { Link2, Link, Copy, Check, Download } from 'lucide-react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { createShortLink } from '../lib/services/links'
 import { createQrCode } from '../lib/services/qrCode'
 import { getMetadata } from '../lib/microlink'
+import { shortLinkSchema, type ShortLinkFormData } from '../lib/schemas/shortLink'
 import DownloadBtn from './DownloadBtn'
 
 type SuccessData = {
@@ -13,91 +16,102 @@ type SuccessData = {
 const DOMAIN = 'lix.li'
 
 export default function CreateShortLink() {
-  const [destinationUrl, setDestinationUrl] = useState('')
-  const [title, setTitle] = useState('')
-  const [tags, setTags] = useState('')
-  const [includeQr, setIncludeQr] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
   const [successData, setSuccessData] = useState<SuccessData>()
   const [shortUrlCopied, setUrlCopied] = useState<boolean>(false)
 
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(shortLinkSchema),
+    defaultValues: {
+      destinationUrl: '',
+      title: '',
+      tags: '',
+      includeQr: false,
+    },
+  })
+
   const handleCopyShorUrl = async () => {
     try {
-      await navigator.clipboard.writeText(successData?.shortUrl || "")
+      await navigator.clipboard.writeText(successData?.shortUrl || '')
       setUrlCopied(true)
-      
+
       setTimeout(() => {
         setUrlCopied(false)
       }, 3000)
-    } catch (error) {
-      console.error(error)
+    } catch (err) {
+      console.error(err)
     }
-  } 
+  }
 
-  const handleCreateShortLink = async (e: React.FormEvent) => {
-    e.preventDefault()
-
+  const onSubmit = async (data: ShortLinkFormData) => {
     setError(null)
 
-    if (!destinationUrl.trim()) {
-      setError('Destination URL is required')
-      return
-    }
-
-    setSubmitting(true)
-
-    
     try {
-      // Fetch destionation url metadata
-      const metadata = await getMetadata(destinationUrl)
-      const fallbackTitle = title || metadata?.title || "Untitled"
-      const constructedTags: string[] = tags ? tags.replace(/\s/g, "").split(",") : []
+      // Fetch destination url metadata
+      const metadata = await getMetadata(data.destinationUrl)
+      const fallbackTitle = data.title || metadata?.title || 'Untitled'
+      const constructedTags: string[] = data.tags
+        ? data.tags.replace(/\s/g, '').split(',')
+        : []
 
       // Create short link and store it
-      const {data, error} = await createShortLink(
-        destinationUrl,
+      const { data: linkData, error: linkError } = await createShortLink(
+        data.destinationUrl,
         fallbackTitle,
         metadata?.logo,
         constructedTags
       )
 
-      if (error) throw new Error(typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : 'Failed to create short link')
-      if (!data) throw new Error("Something went wrong!")
+      if (linkError) {
+        throw new Error(
+          typeof linkError === 'object' && linkError !== null && 'message' in linkError
+            ? String(linkError.message)
+            : 'Failed to create short link'
+        )
+      }
+      if (!linkData) throw new Error('Something went wrong!')
 
-      setSuccessData({shortUrl: data.shortUrl});
+      setSuccessData({ shortUrl: linkData.shortUrl })
 
-      // Create Qr Code includeQr is selected
-      if (includeQr) {
-        const {data, error} = createQrCode(
+      // Create Qr Code if includeQr is selected
+      if (data.includeQr) {
+        const { data: qrData, error: qrError } = createQrCode(
           fallbackTitle,
           constructedTags,
-          {url: destinationUrl},
+          { url: data.destinationUrl },
           metadata?.logo
         )
-        if (error) throw new Error(typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : 'Failed to create QR Code')
-        setSuccessData((current) => current
-          ? { ...current, qr_code: data?.qrCodeUrl }
-          : current)
+        if (qrError) {
+          throw new Error(
+            typeof qrError === 'object' && qrError !== null && 'message' in qrError
+              ? String(qrError.message)
+              : 'Failed to create QR Code'
+          )
+        }
+        setSuccessData((current) =>
+          current ? { ...current, qr_code: qrData?.qrCodeUrl } : current
+        )
       }
 
-      console.log(data)
-    } catch (error) {
-      if (error instanceof Error) {
-        setError(error.message)
+      console.log(linkData)
+    } catch (err) {
+      if (err instanceof Error) {
+        setError(err.message)
       }
     }
-
-    
-    setSubmitting(false)
   }
 
   return (
-    <form 
-    onSubmit={handleCreateShortLink} 
-    noValidate
-    autoComplete='off'
-    className="space-y-5 max-w-6xl bg-white rounded-3xl p-10 px-36 shadow-sm">
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      noValidate
+      autoComplete='off'
+      className="space-y-5 max-w-6xl bg-white rounded-3xl p-10 px-36 shadow-sm"
+    >
       <h2 className='text-2xl font-bold'>Create Short Link</h2>
 
 	  {successData && (
@@ -106,10 +120,10 @@ export default function CreateShortLink() {
           <h2 className="text-lg">🎉 Link Created Successfully</h2>
           <p className="inline-flex items-center gap-2 font-semibold">
             {successData.shortUrl}
-            <span 
+            <span
             className='cursor-pointer'
             onClick={handleCopyShorUrl}>{
-              shortUrlCopied 
+              shortUrlCopied
               ? (<Check size={16} />)
               : (<Copy size={16} />)
             }</span>
@@ -120,7 +134,7 @@ export default function CreateShortLink() {
             <img src={successData.qr_code} width={150} height={150} alt='ulr QR Code' />
             <div className='absolute top-2 -right-12'>
               <DownloadBtn
-              fileName={title}
+              fileName={successData.shortUrl}
               imageUrl={successData.qr_code}
               className="bg-gray-300 inline-flex items-center justify-center p-2 rounded-full"
               >
@@ -137,12 +151,18 @@ export default function CreateShortLink() {
           Destination URL
         </label>
         <input
+          {...register('destinationUrl')}
           type="url"
           placeholder="https://example.com/some-long-path"
-          value={destinationUrl}
-          onChange={(e) => setDestinationUrl(e.target.value)}
-          className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+          className={`w-full px-3 py-2.5 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none ${
+            errors.destinationUrl ? 'border-red-500' : 'border-gray-300'
+          }`}
         />
+        {errors.destinationUrl && (
+          <p className="text-sm text-red-600">
+            {errors.destinationUrl.message}
+          </p>
+        )}
       </div>
 
       <div className="flex flex-col lg:flex-row gap-3">
@@ -156,20 +176,21 @@ export default function CreateShortLink() {
         </div>
       </div>
 
-      <div className="flex items-center gap-3 px-2">
-        <input
-          type="checkbox"
-          id="include-qr"
-          checked={includeQr}
-          onChange={(e) => setIncludeQr(e.target.checked)}
-          className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-        />
-        <label
-          htmlFor="include-qr"
-          className="text-sm text-gray-700 cursor-select-none"
-        >
-          Include QR code
-        </label>
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-3 px-2">
+          <input
+            {...register('includeQr')}
+            type="checkbox"
+            id="include-qr"
+            className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          <label
+            htmlFor="include-qr"
+            className="text-sm text-gray-700 cursor-select-none"
+          >
+            Include QR code
+          </label>
+        </div>
       </div>
 
       <div className="space-y-1.5">
@@ -177,10 +198,9 @@ export default function CreateShortLink() {
           Title (optional)
         </label>
         <input
+          {...register('title')}
           type="text"
           placeholder="My short link"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
           className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
         />
       </div>
@@ -190,24 +210,25 @@ export default function CreateShortLink() {
           Tags (optional, comma-separated)
         </label>
         <input
+          {...register('tags')}
           type="text"
           placeholder="marketing, campaign"
-          value={tags}
-          onChange={(e) => setTags(e.target.value)}
           className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
         />
       </div>
 
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg border border-red-100">{error}</p>
+        <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg border border-red-100">
+          {error}
+        </p>
       )}
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={isSubmitting}
         className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors shadow-sm"
       >
-        {submitting ? (
+        {isSubmitting ? (
           <Link2 className="w-4 h-4 animate-spin" />
         ) : (
           <>
