@@ -9,7 +9,7 @@ const NAV_ITEMS = [
 ] as const
 
 const ACTIVE_CLASSES = 'bg-indigo-50 text-indigo-700 border-indigo-500'
-const INACTIVE_CLASSES = 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+const INACTIVE_CLASSES = 'hover:bg-gray-50'
 
 const NavItem = ({
   to,
@@ -40,7 +40,7 @@ export function Sidebar() {
   return (
     <>
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-gray-200 transform transition-transform duration-300 ease-in-out ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-gray-200 transform transition-  transform duration-300 ease-in-out ${
           open ? 'translate-x-0' : '-translate-x-full'
         } lg:translate-x-0 lg:static lg:inset-0 lg:auto lg:z-auto`}
         aria-label="Main navigation"
@@ -72,7 +72,7 @@ export function Sidebar() {
 
       <button
         onClick={() => setOpen(true)}
-        className="fixed top-4 left-4 z-50 lg:hidden p-2 rounded-md bg-white border border-gray-200 text-gray-700 shadow-sm hover:bg-gray-50"
+        className={`fixed top-4 left-4 z-50 lg:hidden p-2 rounded-md bg-white border border-gray-200 text-gray-700 shadow-sm hover:bg-gray-50 ${open ? "hidden" : ""}`}
         aria-label="Open menu"
       >
         <Menu className="w-5 h-5" />
