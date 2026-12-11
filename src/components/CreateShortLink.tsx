@@ -7,6 +7,7 @@ import { createQrCode } from '../lib/services/qrCode'
 import { getMetadata } from '../lib/microlink'
 import { shortLinkSchema, type ShortLinkFormData } from '../lib/schemas/shortLink'
 import DownloadBtn from './DownloadBtn'
+import { useCopyToClipboard } from '../lib/utils/useCopyToClipboard'
 
 type SuccessData = {
 	shortUrl: string,
@@ -18,7 +19,7 @@ const DOMAIN = 'lix.li'
 export default function CreateShortLink() {
   const [error, setError] = useState<string | null>(null)
   const [successData, setSuccessData] = useState<SuccessData>()
-  const [shortUrlCopied, setUrlCopied] = useState<boolean>(false)
+  const { isCopied, onCopy } = useCopyToClipboard(successData?.shortUrl || '')
 
   const {
     register,
@@ -33,19 +34,6 @@ export default function CreateShortLink() {
       includeQr: false,
     },
   })
-
-  const handleCopyShorUrl = async () => {
-    try {
-      await navigator.clipboard.writeText(successData?.shortUrl || '')
-      setUrlCopied(true)
-
-      setTimeout(() => {
-        setUrlCopied(false)
-      }, 3000)
-    } catch (err) {
-      console.error(err)
-    }
-  }
 
   const onSubmit = async (data: ShortLinkFormData) => {
     setError(null)
@@ -122,8 +110,8 @@ export default function CreateShortLink() {
             {successData.shortUrl}
             <span
             className='cursor-pointer'
-            onClick={handleCopyShorUrl}>{
-              shortUrlCopied
+            onClick={onCopy}>{
+              isCopied
               ? (<Check size={16} />)
               : (<Copy size={16} />)
             }</span>
