@@ -1,7 +1,7 @@
 import { load, save } from "../repository";
 import { generateId } from "../utils/generateId";
 
-type Link = {
+export type Link = {
     id: string,
     prodId: string,
     shortUrl: string,
@@ -67,7 +67,7 @@ export async function createShortLink(
         const {data: resultData} = await response.json()
 
         const data = {
-            id: generateId(resultData.id),
+            id: generateId("link"),
             prodId: resultData.id as string,
             createdAt: resultData.created_datetime as string,
             shortUrl: resultData.short_url as string,
@@ -90,13 +90,33 @@ export async function createShortLink(
     
 }
 
+// Remove a link: delete from live API, then remove from localStorage
+export const removeLink = async (localId: string) => {
+    try {
+        const links = loadLinks();
+        const link = links.find((l) => l.id === localId);
+        if (!link) throw new Error("Link not found");
+
+        const { error } = await deleteLink(link.prodId);
+        if (error) throw error;
+
+        const filtered = links.filter((l) => l.id !== localId);
+        save("links", filtered);
+
+        return { data: null, error: null };
+    } catch (error) {
+        return { data: null, error };
+    }
+};
+
 export async function deleteLink(id: string) {
     const reqHeaders = new Headers();
     reqHeaders.append("Content-Type", "Application/json")
-    reqHeaders.append("X-Api-Key", import.meta.env.PUBLIC_LIX)
+    reqHeaders.append("X-Api-Key", import.meta.env.PUBLIC_LIX_API_KEY)
 
     try {
-        const response = await fetch(`https://lix.li/api/1.0/links/${id}`, {
+        const baseUrl = import.meta.env.DEV ? "/api/lix" : "https://lix.li";
+        const response = await fetch(`${baseUrl}/api/1.0/links/${id}`, {
             method: "DELETE",
             headers: reqHeaders,
         })
